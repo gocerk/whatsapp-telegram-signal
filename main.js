@@ -97,7 +97,7 @@ const DELIVERY_TARGETS = {
     envKey: 'TELEGRAM_ANALIZ_CHAT_ID',
     // Extra chats that also receive analiz messages (comma-separated in env)
     extraEnvKey: 'TELEGRAM_ANALIZ_EXTRA_CHAT_IDS',
-    defaultExtraChatIds: '-1004480578159',
+    defaultExtraChatIds: '-1004480578159,-1004074556594',
     sendWhatsApp: false
   },
   vipislem: { envKey: 'TELEGRAM_VIPISLEM_CHAT_ID', defaultChatId: '-1003670454613', sendWhatsApp: false },
