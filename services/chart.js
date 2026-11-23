@@ -382,16 +382,18 @@ class ChartService {
 
   // Get chart URL based on time parameter
   getChartUrlByTime(time) {
-    const timeUrls = {
-      '4H': 'https://tr.tradingview.com/chart/iIUr0LOx/',
-      '1H': 'https://tr.tradingview.com/chart/ASXc6cgm/',
-      '15M': 'https://tr.tradingview.com/chart/AC5BZQGQ/',
-      '5M': 'https://tr.tradingview.com/chart/PjfjQaTt/'
+    // Saved layouts keyed by TradingView interval (minutes)
+    const layoutUrlsByInterval = {
+      '240': 'https://tr.tradingview.com/chart/iIUr0LOx/', // 4H
+      '60': 'https://tr.tradingview.com/chart/ASXc6cgm/',  // 1H
+      '15': 'https://tr.tradingview.com/chart/AC5BZQGQ/',  // 15M
+      '5': 'https://tr.tradingview.com/chart/PjfjQaTt/'    // 5M
     };
 
-    // Return specific URL if time is provided and valid, otherwise use default
-    if (time && timeUrls[time.toUpperCase()]) {
-      return timeUrls[time.toUpperCase()];
+    // Normalize so "1H", "1h", "60" ({{interval}}) and "60m" all pick the 1H layout
+    const interval = this.parseInterval(time);
+    if (interval && layoutUrlsByInterval[interval]) {
+      return layoutUrlsByInterval[interval];
     }
 
     // Default chart URL (using 4H as default)
@@ -407,6 +409,8 @@ class ChartService {
    */
   parseInterval(time) {
     if (time === undefined || time === null) return null;
+    // TradingView {{interval}} sends bare "D", "W", "M" for daily/weekly/monthly
+    if (/^[DWM]$/.test(String(time).trim())) return `1${String(time).trim()}`;
     const match = String(time).trim().match(/^(\d+)\s*(s|sn|m|dk|min|h|sa|d|g|w|mo)?$/i);
     if (!match) {
       if (String(time).trim()) log('warn', `Unrecognized time value "${time}", using layout default timeframe`);
