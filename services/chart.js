@@ -112,12 +112,10 @@ class ChartService {
       // Get base chart URL based on time parameter
       const baseChartUrl = this.getChartUrlByTime(options.time);
       
-      // Build TradingView chart URL (interval overrides the saved layout's timeframe, e.g. time=7m)
-      const interval = this.parseInterval(options.time);
-      const chartUrl = `${baseChartUrl}?symbol=${encodeURIComponent(formattedSymbol)}` +
-        (interval ? `&interval=${encodeURIComponent(interval)}` : '');
+      // Build TradingView chart URL
+      const chartUrl = `${baseChartUrl}?symbol=${encodeURIComponent(formattedSymbol)}`;
       
-      log('info', `Using chart URL for time ${options.time || 'default'}: ${chartUrl}`);
+      log('info', `Using chart URL for time ${options.time || 'default'}: ${baseChartUrl}`);
       
       // Get or create browser instance (reused across requests)
       const browser = await this.getBrowser();
@@ -382,54 +380,20 @@ class ChartService {
 
   // Get chart URL based on time parameter
   getChartUrlByTime(time) {
-    // Saved layouts keyed by TradingView interval (minutes)
-    const layoutUrlsByInterval = {
-      '240': 'https://tr.tradingview.com/chart/iIUr0LOx/', // 4H
-      '60': 'https://tr.tradingview.com/chart/ASXc6cgm/',  // 1H
-      '15': 'https://tr.tradingview.com/chart/AC5BZQGQ/',  // 15M
-      '5': 'https://tr.tradingview.com/chart/PjfjQaTt/'    // 5M
+    const timeUrls = {
+      '4H': 'https://tr.tradingview.com/chart/iIUr0LOx/',
+      '1H': 'https://tr.tradingview.com/chart/ASXc6cgm/',
+      '15M': 'https://tr.tradingview.com/chart/AC5BZQGQ/',
+      '5M': 'https://tr.tradingview.com/chart/PjfjQaTt/'
     };
 
-    // Normalize so "1H", "1h", "60" ({{interval}}) and "60m" all pick the 1H layout
-    const interval = this.parseInterval(time);
-    if (interval && layoutUrlsByInterval[interval]) {
-      return layoutUrlsByInterval[interval];
+    // Return specific URL if time is provided and valid, otherwise use default
+    if (time && timeUrls[time.toUpperCase()]) {
+      return timeUrls[time.toUpperCase()];
     }
 
     // Default chart URL (using 4H as default)
     return 'https://tr.tradingview.com/chart/iIUr0LOx/';
-  }
-
-  /**
-   * Convert webhook "time" value to a TradingView interval string.
-   * Examples: 7m -> "7", 15M -> "15", 2h -> "120", 4H -> "240",
-   *           30s -> "30S", 1d -> "1D", 1w -> "1W", 1mo -> "1M"
-   * Note: "m"/"M" means minutes (existing alerts use 15M/5M); use "mo" for months.
-   * Returns null for empty/unrecognized values (layout's own timeframe is used).
-   */
-  parseInterval(time) {
-    if (time === undefined || time === null) return null;
-    // TradingView {{interval}} sends bare "D", "W", "M" for daily/weekly/monthly
-    if (/^[DWM]$/.test(String(time).trim())) return `1${String(time).trim()}`;
-    const match = String(time).trim().match(/^(\d+)\s*(s|sn|m|dk|min|h|sa|d|g|w|mo)?$/i);
-    if (!match) {
-      if (String(time).trim()) log('warn', `Unrecognized time value "${time}", using layout default timeframe`);
-      return null;
-    }
-
-    const value = parseInt(match[1], 10);
-    if (!value) return null;
-    const unit = (match[2] || 'm').toLowerCase();
-
-    switch (unit) {
-      case 's': case 'sn': return `${value}S`;
-      case 'm': case 'dk': case 'min': return String(value);
-      case 'h': case 'sa': return String(value * 60);
-      case 'd': case 'g': return `${value}D`;
-      case 'w': return `${value}W`;
-      case 'mo': return `${value}M`;
-      default: return null;
-    }
   }
 
   // Format symbol for TradingView (ensure proper exchange:symbol format)
