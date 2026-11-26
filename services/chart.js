@@ -384,7 +384,8 @@ class ChartService {
       '4H': 'https://tr.tradingview.com/chart/iIUr0LOx/',
       '1H': 'https://tr.tradingview.com/chart/ASXc6cgm/',
       '15M': 'https://tr.tradingview.com/chart/AC5BZQGQ/',
-      '5M': 'https://tr.tradingview.com/chart/PjfjQaTt/'
+      '5M': 'https://tr.tradingview.com/chart/PjfjQaTt/',
+      '7M': 'https://tr.tradingview.com/chart/U752mAo3/'
     };
 
     // Return specific URL if time is provided and valid, otherwise use default
