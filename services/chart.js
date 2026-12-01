@@ -385,7 +385,13 @@ class ChartService {
       '1H': 'https://tr.tradingview.com/chart/ASXc6cgm/',
       '15M': 'https://tr.tradingview.com/chart/AC5BZQGQ/',
       '5M': 'https://tr.tradingview.com/chart/PjfjQaTt/',
-      '7M': 'https://tr.tradingview.com/chart/U752mAo3/'
+      '7M': 'https://tr.tradingview.com/chart/U752mAo3/',
+      '1M': 'https://tr.tradingview.com/chart/ZZdweawf/',
+      '10M': 'https://tr.tradingview.com/chart/CWlVjkAz/',
+      '30M': 'https://tr.tradingview.com/chart/wPzoyT25/',
+      '45M': 'https://tr.tradingview.com/chart/SWszikGt/',
+      '2H': 'https://tr.tradingview.com/chart/8KF1DUWi/',
+      '3H': 'https://tr.tradingview.com/chart/wIjnnDml/'
     };
 
     // Return specific URL if time is provided and valid, otherwise use default
