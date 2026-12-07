@@ -137,6 +137,92 @@ async function sendToExtraTelegramChats(delivery, signalData, chartImage) {
   return extraResults;
 }
 
+// ─── NC PIVOT MATRIX automatic report format (additive, does not affect other formats) ───
+// Payload: { "msg": "...", "symbol": "XAUUSD", "time": "1D + 1H + 4H", "gönderim": "analiz|vip|vipislem|test" }
+// Recognised only when "time" is exactly the multi-timeframe marker "1D + 1H + 4H".
+const REPORT_TIME_MARKER = '1D+1H+4H';
+const TELEGRAM_CAPTION_LIMIT = 1024;
+
+function isReportPayload(body) {
+  return !!(body && body.msg && typeof body.time === 'string' &&
+    body.time.replace(/\s+/g, '').toUpperCase() === REPORT_TIME_MARKER);
+}
+
+function escapeTelegramHtml(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Sends the report text as-is (no title/KEY: VALUE formatting) with an optional chart image.
+async function sendReportToTelegramChat(text, chartImage, chatId) {
+  if (chartImage) {
+    try {
+      if (text.length <= TELEGRAM_CAPTION_LIMIT) {
+        return await telegramService.sendPhoto(chartImage, text, 'HTML', chatId);
+      }
+      // Too long for a caption: send chart first, then the full report as a text message
+      await telegramService.sendPhoto(chartImage, '', 'HTML', chatId);
+    } catch (error) {
+      log('warn', 'Failed to send report chart, sending text only', { chatId, error: error.message });
+    }
+  }
+  return await telegramService.sendMessage(text, 'HTML', chatId);
+}
+
+async function handleReportMessage(req, res) {
+  try {
+    const delivery = resolveDelivery(req.body);
+    const symbol = String(req.body.symbol || '').trim();
+    const text = escapeTelegramHtml(String(req.body.msg).replace(/\r\n/g, '\n').trim());
+
+    log('info', `NC PIVOT MATRIX report received - sending to Telegram ${delivery.mode}`, { symbol });
+
+    let chartImage = null;
+    if (symbol) {
+      try {
+        const chartResult = await chartService.getChartImage(chartService.formatSymbol(symbol), {
+          width: 800,
+          height: 600
+        });
+        if (chartResult && chartResult.buffer) chartImage = chartResult;
+      } catch (chartError) {
+        log('warn', 'Report chart failed, proceeding without chart', { symbol, error: chartError.message });
+      }
+    }
+
+    const chatIds = [delivery.telegramChatId, ...delivery.extraChatIds].filter(Boolean);
+    if (chatIds.length === 0) {
+      throw new Error(`${delivery.envKey} not configured in environment variables`);
+    }
+
+    const results = [];
+    for (const chatId of chatIds) {
+      try {
+        await sendReportToTelegramChat(text, chartImage, chatId);
+        results.push({ chatId, success: true });
+      } catch (error) {
+        results.push({ chatId, success: false, error: error.message });
+        log('error', 'Failed to send report to Telegram chat', { chatId, error: error.message });
+      }
+    }
+
+    if (!results.some(r => r.success)) {
+      throw new Error('Failed to send report to any Telegram chat');
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Report sent to Telegram ${delivery.mode}`,
+      gonderim: delivery.mode,
+      chartIncluded: !!chartImage,
+      results,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    log('error', 'Error processing report webhook', { error: error.message, stack: error.stack });
+    res.status(500).json({ error: 'Internal server error', message: 'Failed to process report' });
+  }
+}
+
 // Handle simple text message format
 async function handleTextMessage(req, res) {
   try {
@@ -430,6 +516,11 @@ app.get('/health', (req, res) => {
 app.post('/webhook', async (req, res) => {
   try {
     log('info', 'Received webhook payload', req.body);
+
+    // NC PIVOT MATRIX report format (time = "1D + 1H + 4H")
+    if (isReportPayload(req.body)) {
+      return await handleReportMessage(req, res);
+    }
 
     // Check if this is a simple text message format
     if (req.body.msg) {
